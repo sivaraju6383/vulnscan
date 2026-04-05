@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VulnScan — Vulnerability Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050810;
+    --surface: #0a1020;
+    --card: #0d1428;
+    --border: #1a2a4a;
+    --accent: #ff4757;
+    --accent2: #00d4ff;
+    --accent3: #00ff9f;
+    --text: #c8d6f0;
+    --muted: #4a6a8a;
+    --critical: #ff4757;
+    --high: #ff6b35;
+    --medium: #ffa502;
+    --low: #2ed573;
+    --info: #1e90ff;
+    --mono: 'Share Tech Mono', monospace;
+    --head: 'Rajdhani', sans-serif;
+    --display: 'Orbitron', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--head);
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,71,87,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,71,87,0.02) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none; z-index: 0;
+  }
+
+  header {
+    position: relative; z-index: 10;
+    background: linear-gradient(135deg, rgba(255,71,87,0.1) 0%, rgba(0,212,255,0.05) 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 1.5rem 3rem;
+    display: flex; align-items: center; gap: 1.5rem;
+  }
+
+  .logo {
+    font-family: var(--display);
+    font-size: 1.8rem;
+    font-weight: 900;
+    letter-spacing: 4px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .header-badges {
+    margin-left: auto;
+    display: flex; gap: 0.5rem; align-items: center;
+  }
+
+  .badge {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 3px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .badge-red { background: rgba(255,71,87,0.15); color: var(--accent); border: 1px solid rgba(255,71,87,0.3); }
+  .badge-blue { background: rgba(0,212,255,0.15); color: var(--accent2); border: 1px solid rgba(0,212,255,0.3); }
+
+  .main { position: relative; z-index: 10; display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 80px); }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem;
+  }
+
+  .scan-section { margin-bottom: 2rem; }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 0.3rem;
+    text-transform: uppercase;
+  }
+
+  input, select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 0.8rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, select:focus { border-color: var(--accent2); }
+
+  .btn {
+    width: 100%;
+    padding: 0.75rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+  }
+
+  .btn-scan {
+    background: linear-gradient(135deg, var(--accent), #ff6b8a);
+    color: white;
+  }
+  .btn-scan:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(255,71,87,0.4); }
+  .btn-scan:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-web {
+    background: linear-gradient(135deg, var(--accent2), #00a8d4);
+    color: var(--bg);
+  }
+  .btn-web:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,212,255,0.4); }
+  .btn-web:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Results panel */
+  .results { padding: 1.5rem; overflow-y: auto; }
+
+  .results-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.5rem;
+  }
+
+  .results-title {
+    font-family: var(--display);
+    font-size: 1rem;
+    color: var(--accent2);
+    letter-spacing: 2px;
+  }
+
+  .placeholder {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 60vh;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 2px;
+    text-align: center;
+  }
+
+  .placeholder-icon { font-size: 4rem; margin-bottom: 1rem; opacity: 0.3; }
+
+  /* Risk summary bar */
+  .risk-bar {
+    display: flex; gap: 0.5rem; flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+
+  .risk-badge {
+    padding: 0.4rem 1rem;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  /* Scan info */
+  .scan-info {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .info-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .info-value {
+    font-family: var(--display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--accent2);
+  }
+
+  .info-label {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-top: 0.3rem;
+  }
+
+  /* Table */
+  .results-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+
+  .results-table th {
+    background: var(--card);
+    color: var(--accent2);
+    padding: 0.75rem 1rem;
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    border-bottom: 2px solid var(--border);
+  }
+
+  .results-table td {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .results-table tr:hover td { background: rgba(0,212,255,0.03); }
+
+  .sev-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: white;
+  }
+
+  .sev-CRITICAL { background: var(--critical); }
+  .sev-HIGH { background: var(--high); }
+  .sev-MEDIUM { background: var(--medium); color: #000; }
+  .sev-LOW { background: var(--low); color: #000; }
+  .sev-INFO { background: var(--info); }
+
+  .fix-text { color: var(--accent3); font-size: 0.78rem; }
+  .evidence-text { color: var(--muted); font-size: 0.72rem; font-family: var(--mono); }
+
+  /* Progress */
+  .scanning-msg {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 2rem;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--accent2);
+  }
+
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .download-btns { display: flex; gap: 0.5rem; }
+  .btn-dl {
+    padding: 0.4rem 1rem;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+  .btn-dl:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .scan-info { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">VULNSCAN</div>
+    <div class="logo-sub">// Network & Web Vulnerability Scanner</div>
+  </div>
+  <div class="header-badges">
+    <span class="badge badge-red">⚡ Active</span>
+    <span class="badge badge-blue">v1.0</span>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <div class="scan-section">
+      <div class="section-title">🔴 Network Port Scan</div>
+      <label>Target IP / Hostname</label>
+      <input id="net-target" placeholder="e.g. 192.168.1.1 or example.com" value="scanme.nmap.org">
+      <label>Port Range</label>
+      <select id="net-ports">
+        <option value="common">Common Ports (fast)</option>
+        <option value="top100">Top 100 Ports</option>
+        <option value="1-1024">Well-known (1-1024)</option>
+        <option value="1-65535">Full Scan (slow)</option>
+      </select>
+      <button class="btn btn-scan" onclick="runNetworkScan()" id="btn-net">
+        ⚡ START PORT SCAN
+      </button>
+    </div>
+
+    <div class="scan-section">
+      <div class="section-title">🔵 Web Application Scan</div>
+      <label>Target URL</label>
+      <input id="web-target" placeholder="e.g. https://example.com" value="https://example.com">
+      <button class="btn btn-web" onclick="runWebScan()" id="btn-web">
+        🔍 START WEB SCAN
+      </button>
+    </div>
+
+    <div style="margin-top:2rem;padding:1rem;background:rgba(255,71,87,0.05);border:1px solid rgba(255,71,87,0.2);border-radius:6px;">
+      <div style="font-family:var(--mono);font-size:0.65rem;color:var(--accent);letter-spacing:1px;margin-bottom:0.5rem;">⚠ LEGAL NOTICE</div>
+      <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);line-height:1.6;">
+        Only scan systems you own or have explicit written permission to test. Unauthorized scanning is illegal.
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Results Panel -->
+  <div class="results" id="results-panel">
+    <div class="placeholder" id="placeholder">
+      <div class="placeholder-icon">🛡</div>
+      <div>AWAITING SCAN TARGET</div>
+      <div style="margin-top:0.5rem;font-size:0.65rem;color:var(--muted)">Enter a target and click scan to begin</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let currentScanId = null;
+
+async function runNetworkScan() {
+  const target = document.getElementById('net-target').value.trim();
+  const portRange = document.getElementById('net-ports').value;
+  if (!target) return alert('Enter a target!');
+
+  setScanning('btn-net', true);
+  showScanning(`Scanning ports on ${target}...`);
+
+  try {
+    const res = await fetch('/api/scan/network', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({target, port_range: portRange})
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    currentScanId = data.scan_id;
+    showNetworkResults(data);
+  } catch(e) {
+    showError(e.message);
+  } finally {
+    setScanning('btn-net', false);
+  }
+}
+
+async function runWebScan() {
+  const target = document.getElementById('web-target').value.trim();
+  if (!target) return alert('Enter a target URL!');
+
+  setScanning('btn-web', true);
+  showScanning(`Scanning ${target} for vulnerabilities...`);
+
+  try {
+    const res = await fetch('/api/scan/web', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({target})
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    currentScanId = data.scan_id;
+    showWebResults(data);
+  } catch(e) {
+    showError(e.message);
+  } finally {
+    setScanning('btn-web', false);
+  }
+}
+
+function setScanning(btnId, loading) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = loading;
+  if (loading) btn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid #fff3;border-top-color:#fff;border-radius:50%;animation:spin 0.6s linear infinite;vertical-align:middle;margin-right:6px"></span> SCANNING...';
+  else btn.innerHTML = btnId === 'btn-net' ? '⚡ START PORT SCAN' : '🔍 START WEB SCAN';
+}
+
+function showScanning(msg) {
+  document.getElementById('results-panel').innerHTML = `
+    <div class="scanning-msg">
+      <div class="spinner"></div>
+      ${msg}
+    </div>`;
+}
+
+function showError(msg) {
+  document.getElementById('results-panel').innerHTML = `
+    <div style="padding:2rem;color:var(--critical);font-family:var(--mono)">
+      ❌ Error: ${msg}
+    </div>`;
+}
+
+function riskBadge(level) {
+  const colors = {CRITICAL:'#ff4757',HIGH:'#ff6b35',MEDIUM:'#ffa502',LOW:'#2ed573',INFO:'#1e90ff'};
+  const textColor = level === 'MEDIUM' || level === 'LOW' ? '#000' : '#fff';
+  return `<span class="risk-badge" style="background:${colors[level]||'#888'};color:${textColor}">${level}</span>`;
+}
+
+function riskSummaryBar(summary) {
+  const order = ['CRITICAL','HIGH','MEDIUM','LOW','INFO'];
+  const colors = {CRITICAL:'#ff4757',HIGH:'#ff6b35',MEDIUM:'#ffa502',LOW:'#2ed573',INFO:'#1e90ff'};
+  return order.filter(l => summary[l] > 0)
+    .map(l => {
+      const tc = l === 'MEDIUM' || l === 'LOW' ? '#000' : '#fff';
+      return `<span class="risk-badge" style="background:${colors[l]};color:${tc}">${l}: ${summary[l]}</span>`;
+    }).join('');
+}
+
+function downloadBtns(scanId) {
+  return `<div class="download-btns">
+    <a class="btn-dl" href="/api/report/${scanId}/json" download>⬇ JSON</a>
+    <a class="btn-dl" href="/api/report/${scanId}/html" download>⬇ HTML Report</a>
+  </div>`;
+}
+
+function showNetworkResults(data) {
+  const ports = data.open_ports || [];
+  const totalRisk = Object.values(data.risk_summary).reduce((a,b)=>a+b,0);
+
+  let rows = '';
+  if (ports.length === 0) {
+    rows = `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem;">✅ No open ports found on scanned range</td></tr>`;
+  } else {
+    ports.forEach(p => {
+      rows += `<tr>
+        <td style="font-weight:700;font-family:var(--mono)">${p.port}</td>
+        <td>${p.service}</td>
+        <td><span class="sev-badge sev-${p.risk_level}">${p.risk_level}</span></td>
+        <td>${p.risk_reason}</td>
+        <td style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)">${p.banner ? p.banner.substring(0,60)+'...' : '—'}</td>
+      </tr>`;
+    });
+  }
+
+  document.getElementById('results-panel').innerHTML = `
+    <div class="results-header">
+      <div class="results-title">NETWORK SCAN RESULTS</div>
+      ${downloadBtns(data.scan_id)}
+    </div>
+    <div class="scan-info">
+      <div class="info-card">
+        <div class="info-value">${ports.length}</div>
+        <div class="info-label">Open Ports</div>
+      </div>
+      <div class="info-card">
+        <div class="info-value">${data.total_scanned}</div>
+        <div class="info-label">Ports Scanned</div>
+      </div>
+      <div class="info-card">
+        <div class="info-value">${data.duration_sec}s</div>
+        <div class="info-label">Scan Time</div>
+      </div>
+      <div class="info-card">
+        <div class="info-value" style="color:${totalRisk > 0 ? 'var(--critical)' : 'var(--low)'}">${totalRisk}</div>
+        <div class="info-label">Total Issues</div>
+      </div>
+    </div>
+    <div class="risk-bar">${riskSummaryBar(data.risk_summary)}</div>
+    <table class="results-table">
+      <thead><tr>
+        <th>Port</th><th>Service</th><th>Risk</th><th>Reason</th><th>Banner</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function showWebResults(data) {
+  const vulns = (data.vulnerabilities || []).sort((a,b) => {
+    const order = ['CRITICAL','HIGH','MEDIUM','LOW','INFO'];
+    return order.indexOf(a.severity) - order.indexOf(b.severity);
+  });
+  const totalRisk = Object.values(data.risk_summary).reduce((a,b)=>a+b,0);
+  const ssl = data.ssl_info || {};
+
+  let rows = '';
+  if (vulns.length === 0) {
+    rows = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:2rem;">✅ No vulnerabilities found!</td></tr>`;
+  } else {
+    vulns.forEach(v => {
+      rows += `<tr>
+        <td><span class="sev-badge sev-${v.severity}">${v.severity}</span></td>
+        <td style="font-weight:600">${v.name}</td>
+        <td>
+          <div>${v.description}</div>
+          ${v.evidence ? `<div class="evidence-text">Evidence: ${v.evidence}</div>` : ''}
+        </td>
+        <td class="fix-text">✓ ${v.recommendation}</td>
+      </tr>`;
+    });
+  }
+
+  const sslStatus = ssl.valid === false ? '❌ Invalid' :
+                    (ssl.days_until_expiry < 30 ? '⚠ Expiring' : '✅ Valid');
+  const tlsVer = ssl.tls_version || 'N/A';
+
+  document.getElementById('results-panel').innerHTML = `
+    <div class="results-header">
+      <div class="results-title">WEB SCAN RESULTS</div>
+      ${downloadBtns(data.scan_id)}
+    </div>
+    <div class="scan-info">
+      <div class="info-card">
+        <div class="info-value">${vulns.length}</div>
+        <div class="info-label">Issues Found</div>
+      </div>
+      <div class="info-card">
+        <div class="info-value">HTTP ${data.status_code}</div>
+        <div class="info-label">Status Code</div>
+      </div>
+      <div class="info-card">
+        <div class="info-value" style="font-size:1rem">${sslStatus}</div>
+        <div class="info-label">SSL Certificate</div>
+      </div>
+      <div class="info-card">
+        <div class="info-value" style="font-size:1rem">${tlsVer}</div>
+        <div class="info-label">TLS Version</div>
+      </div>
+    </div>
+    <div class="risk-bar">${riskSummaryBar(data.risk_summary)}</div>
+    <table class="results-table">
+      <thead><tr>
+        <th>Severity</th><th>Vulnerability</th><th>Description</th><th>Recommendation</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+</script>
+</body>
+</html>
